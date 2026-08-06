@@ -3,7 +3,9 @@ name        = "{{project.name}}"
 version     = "0.1.0"
 description = "OpenCV image pipeline ({{project.name}})"
 
-[dependencies]
+# `opencv` is spelled out because a template has no {{self.namespace}}
+# variable yet — see mcpp-index#163.
+[dependencies.opencv]
 {{self.name}} = "{{self.version}}"
 
 [targets.{{project.name}}]

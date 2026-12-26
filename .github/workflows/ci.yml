@@ -14,138 +14,31 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # 0.0.102 (mcpp#258): OS-conditional [target.'cfg(os)'.build].flags, which
-  # this manifest uses to keep -msse3 on the library TUs but off the module
-  # interfaces. 0.0.101 rejects `flags` under a cfg section. (0.0.102 also
-  # carries #261 — the windows scan-deps command-line fix.) The pin tracks
-  # the latest release; 0.0.103 adds the mcpplibs index org migration +
-  # per-repo artifact adoption (mcpp#267/#269) — no manifest-grammar change,
-  # the package floor stays 0.0.102.
-  MCPP_VERSION: "2026.8.5.4"
-
 jobs:
-  # ── Platform × toolchain matrix ─────────────────────────────────────────
-  # Every leg source-builds the vendored OpenCV 5 (+ compat.ffmpeg) cold:
-  # ~2700 TUs. The ~/.mcpp/registry cache carries toolchains and the built
-  # compat.ffmpeg across runs; timeout is sized for the COLD path.
-  #
-  # All five legs are required. Notes on the two that were experimental:
-  #   linux-musl  — needed mcpp-index#110 (compat.ffmpeg
-  #                 -Wno-error=incompatible-pointer-types for musl's ioctl
-  #                 signature); merged as e83ed49, green since.
-  #   windows     — per-glob flags live in [target.'cfg(windows)'.build.flags]
-  #                 (mcpp#258, landed in 0.0.102), still keyed on the
-  #                 gen/windows/tu/w*/ stub paths; removing the stub layer
-  #                 itself is tracked in #17.
+  # Every leg builds the vendored OpenCV 5 and compat.ffmpeg from source: about 2 700 units.
   test:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
-    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
+        # `with' is what mcpp is told beside the command; without it the machine's default toolchain builds.
         include:
-          - name: linux-gcc
-            os: ubuntu-latest
-            suffix: linux-x86_64
-            ext: tar.gz
-            mcpp: bin/mcpp
-            setup: |
-              mcpp toolchain install gcc 16.1.0
-              mcpp toolchain default gcc@16.1.0
-            experimental: false
-            features: true
-            examples: true
-          - name: linux-llvm-22
-            os: ubuntu-latest
-            suffix: linux-x86_64
-            ext: tar.gz
-            mcpp: bin/mcpp
-            # gcc first: `mcpp toolchain install llvm` does not pull the
-            # xim glibc runtime its binaries are patchelf'd against (their
-            # ELF interpreter lives under xim-x-glibc/2.39 → exec 127 on a
-            # bare runner); the gcc install brings it.
-            # mcpp packaging gap: mcpp-community/mcpp#259.
-            setup: |
-              mcpp toolchain install gcc 16.1.0
-              mcpp toolchain install llvm 22.1.8
-              mcpp toolchain default llvm@22.1.8
-            experimental: false
-            features: false
-            examples: false
-          - name: linux-musl-static
-            os: ubuntu-latest
-            suffix: linux-x86_64
-            ext: tar.gz
-            mcpp: bin/mcpp
-            setup: |
-              mcpp toolchain install gcc 16 --target x86_64-linux-musl
-              mcpp toolchain default gcc@16.1.0 --target x86_64-linux-musl
-            experimental: false
-            features: false
-            examples: false
-          - name: macos-llvm
-            os: macos-15
-            suffix: macosx-arm64
-            ext: tar.gz
-            mcpp: bin/mcpp
-            setup: ""   # mcpp resolves its macOS default (llvm) itself
-            experimental: false
-            features: false
-            examples: false
-          - name: windows-llvm
-            os: windows-latest
-            suffix: windows-x86_64
-            ext: zip
-            mcpp: bin/mcpp.exe
-            setup: ""
-            experimental: false
-            features: false
-            examples: false
+          - { name: linux-gcc, os: ubuntu-latest, with: '--toolchain gcc@16.1.0', features: true }
+          - { name: linux-llvm-22, os: ubuntu-latest, with: '--toolchain llvm@22.1.8', features: false }
+          - { name: linux-musl-static, os: ubuntu-latest, with: '--toolchain gcc@16.1.0 --target x86_64-linux-musl', features: false }
+          - { name: linux-aarch64, os: ubuntu-24.04-arm, with: '--toolchain llvm@23.1.3', features: true }
+          - { name: macos-llvm, os: macos-15, with: '', features: false }
+          - { name: windows-llvm, os: windows-latest, with: '', features: false }
+          # The default there is cl.exe, which OpenCV's modules and FFmpeg's NEON sources are not built with.
+          - { name: windows-aarch64, os: windows-11-arm, with: '--toolchain llvm@23.1.3', features: true }
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Restore mcpp registry cache
-        uses: actions/cache@v4
-        with:
-          # Holds toolchains AND built deps (compat.ffmpeg, gtest), so a
-          # repeat run rebuilds little. Keyed per leg; prefix-restores across
-          # manifest changes.
-          path: ~/.mcpp/registry
-          key: mcpp-registry-${{ matrix.name }}-${{ env.MCPP_VERSION }}-${{ hashFiles('mcpp.toml', '.github/workflows/ci.yml') }}
-          restore-keys: |
-            mcpp-registry-${{ matrix.name }}-${{ env.MCPP_VERSION }}-
-
-      - name: Download mcpp
-        shell: bash
-        env:
-          MCPP_ARCHIVE: mcpp-${{ env.MCPP_VERSION }}-${{ matrix.suffix }}.${{ matrix.ext }}
-          MCPP_ROOT: mcpp-${{ env.MCPP_VERSION }}-${{ matrix.suffix }}
-        run: |
-          curl -L -fsS -o "$MCPP_ARCHIVE" \
-            "https://github.com/mcpp-community/mcpp/releases/download/v${MCPP_VERSION}/${MCPP_ARCHIVE}"
-          case "$MCPP_ARCHIVE" in
-            *.zip) powershell -NoProfile -Command "Expand-Archive -Force -Path '${MCPP_ARCHIVE}' -DestinationPath '.'" ;;
-            *)     tar -xzf "$MCPP_ARCHIVE" ;;
-          esac
-          root="$PWD/$MCPP_ROOT"
-          mkdir -p "$HOME/.mcpp/registry"
-          cp -a "$root/registry/." "$HOME/.mcpp/registry/"
-          if [[ "$RUNNER_OS" == "Windows" ]]; then
-            echo "$(cygpath -m "$root/bin")" >> "$GITHUB_PATH"
-          else
-            echo "$root/bin" >> "$GITHUB_PATH"
-          fi
-
-      - name: Set up toolchain
-        if: matrix.setup != ''
-        shell: bash
-        run: |
-          ${{ matrix.setup }}
-          mcpp --version
+      - name: Install mcpp
+        uses: mcpp-community/setup-mcpp@v1
 
       - name: Template lint
         if: matrix.features
@@ -175,7 +68,7 @@ jobs:
 
       - name: Build
         shell: bash
-        run: mcpp build
+        run: mcpp build ${{ matrix.with }}
 
       # Guard the module-interface BMIs against non-baseline target features.
       # A src/*.cppm compiled with -msse3/-mavx/-march=… bakes that feature
@@ -203,12 +96,12 @@ jobs:
 
       - name: Test
         shell: bash
-        run: mcpp test
+        run: mcpp test ${{ matrix.with }}
 
       - name: Feature tests (dnn + unifont module interfaces)
         if: matrix.features
         shell: bash
-        run: mcpp test --features dnn,unifont
+        run: mcpp test ${{ matrix.with }} --features dnn,unifont
 
       # NOTE examples are exercised locally, not here: each one is a path-dep
       # consumer that cold-rebuilds the whole vendored OpenCV (+ffmpeg) in its

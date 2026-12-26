@@ -2,7 +2,8 @@
 // mcpp.toml manifest grammar cannot express (v0.0.101), nothing more:
 //
 //   1. per-OS generated-config include dirs: the frozen config snapshots live
-//      in gen/<os>/ (cvconfig.h, cv_cpu_config.h, per-ISA dispatch TU headers)
+//      in gen/<os>/ (cvconfig.h, cv_cpu_config.h, per-ISA dispatch TU headers),
+//      or gen/<os>-<arch>/ where an architecture has one of its own;
 //      + gen/common/ overlaps; the manifest has no [target.'cfg(os)']
 //      include_dirs key, so the per-OS -I list is read from
 //      gen/<os>/INCLUDE_DIRS.txt (written by tools/vendor/port_descriptor.py)
@@ -127,10 +128,21 @@ int main() {
     // 1. per-OS include dirs
     std::string os = mcpp::target_os()[0] ? mcpp::target_os() : "linux";
     if (os == "macos") os = "macosx";  // gen/ keeps the descriptor-era dir name
+    // Visual Studio's own compiler is mcpp's default on ARM64 Windows, and it compiles neither the module
+    // interfaces of this package nor its flags, which are stated in the spelling of Clang and GCC.
+    if (os == "windows" && fs::path(mcpp::tool("cxx")).stem() == "cl") {
+        std::printf("opencv is built by Clang on Windows, for the ABI of Visual Studio, and this build uses cl.exe. State\n"
+                    "`--toolchain llvm`, or in the project's mcpp.toml: [toolchain] windows = \"llvm@23.1.3\"\n");
+        std::fflush(stdout);
+        return 1;
+    }
     // windows compiles through the gen/windows/tu/w*/ stub namespace (see
     // mcpp.toml header comment; workaround for mcpp-community/mcpp#258) —
     // same INCLUDE_DIRS/DNN_SOURCES machinery as the other OSes from here on.
-    std::string listrel = "gen/" + os + "/INCLUDE_DIRS.txt";
+    // An architecture with a snapshot of its own: gen/linux-aarch64.
+    std::string snapshot = os + "-" + mcpp::target_arch();
+    if (!fs::exists(man / "gen" / snapshot)) snapshot = os;
+    std::string listrel = "gen/" + snapshot + "/INCLUDE_DIRS.txt";
     std::ifstream list(man / listrel);
     if (!list) {
         std::printf("opencv-m build.mcpp: %s missing — no frozen snapshot for target OS '%s'\n",
@@ -148,7 +160,7 @@ int main() {
 
     // 2. per-OS dnn sources (feature-gated)
     if (mcpp::has_feature("dnn")) {
-        std::string dnnrel = "gen/" + os + "/DNN_SOURCES.txt";
+        std::string dnnrel = "gen/" + snapshot + "/DNN_SOURCES.txt";
         std::ifstream dl(man / dnnrel);
         if (dl) {
             int injected = 0;
@@ -176,7 +188,7 @@ int main() {
         std::printf("opencv-m build.mcpp: unifont embedded\n");
     }
 
-    std::printf("opencv-m build.mcpp: include dirs for '%s' emitted\n", os.c_str());
+    std::printf("opencv-m build.mcpp: include dirs for '%s' emitted\n", snapshot.c_str());
     std::fflush(stdout);
     return 0;
 }

@@ -9,7 +9,7 @@
 [package]
 namespace   = "opencv"
 name        = "opencv"
-version     = "5.0.0"
+version     = "5.0.0.1"
 description = "OpenCV 5.0.0 vendored + C++23 module layer — import opencv.cv; (API and habits unchanged, just no headers). Single repo: full source build carried by this manifest, frozen per-OS config snapshots in gen/, no compat.opencv dependency."
 license     = "MIT"
 
@@ -18,6 +18,8 @@ license     = "MIT"
 # see .agents/docs/2026-07-21-vendor-single-repo-plan.md):
 #   third_party/opencv-5.0.0/  pinned upstream source (zero patches)
 #   gen/common, gen/<os>/      frozen config snapshots as real files
+#                              (gen/<os>-<arch>/ where an architecture has
+#                              one of its own)
 #   build.mcpp                 per-OS include dirs + per-OS dnn sources
 #                              (gen/<os>/DNN_SOURCES.txt) + unifont embed
 # The per-glob flag tables scope __OPENCV_BUILD-family flags to third_party/**
@@ -25,11 +27,12 @@ license     = "MIT"
 #
 # Since mcpp 0.0.102 the per-glob tables are OS-conditional
 # ([target.'cfg(...)'.build.flags], mcpp-community/mcpp#258): entries shared
-# by the linux+macosx snapshots live in cfg(unix), x86_64 dispatch + .asm in
-# cfg(linux), the neon TUs in cfg(macos), and the windows stub-path tables in
-# cfg(windows). An entry whose predicate does not match the resolved target
-# never enters the glob table, so no OS sees another OS's globs and no build
-# emits structural dead-glob warnings. The windows TUs remain one-line
+# by the linux+macosx snapshots live in cfg(unix), the dispatch TUs of linux
+# under its architectures (x86_64 with .asm, aarch64), the neon TUs of macOS
+# in cfg(macos), and the windows stub-path tables in cfg(windows). An entry
+# whose predicate does not match the resolved target never enters the glob
+# table, so no OS sees another OS's globs and no build emits structural
+# dead-glob warnings. The windows TUs remain one-line
 # include stubs under gen/windows/tu/w*/ (stable per-TU path identity);
 # dropping the stub layer entirely is a separate, larger change.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -251,10 +254,12 @@ defines = [
 # the library TUs only via the per-glob `flags` below, keeping the BMIs at
 # baseline. (linux CI uses gcc, which does not enforce this, but a linux/clang
 # consumer would hit it exactly as windows/clang did.)
+#
+# What is of one architecture is under that architecture below: the kernels of its instructions,
+# libjpeg-turbo's and libpng's. The snapshots are gen/linux (x86_64) and gen/linux-aarch64.
 cflags   = [
     "-w",
     "-DOPENCV_ALLOCATOR_STATS_COUNTER_TYPE=long long",
-    "-DPNG_INTEL_SSE_OPT=1",
     "-DHAVE_CAMV4L2",
     "-DHAVE_MALLOC_H=1",
     "-DHAVE_MEMALIGN=1",
@@ -263,7 +268,6 @@ cflags   = [
 cxxflags = [
     "-w",
     "-DOPENCV_ALLOCATOR_STATS_COUNTER_TYPE=long long",
-    "-DPNG_INTEL_SSE_OPT=1",
     "-DHAVE_CAMV4L2",
     "-DHAVE_MALLOC_H=1",
     "-DHAVE_MEMALIGN=1",
@@ -274,10 +278,8 @@ ldflags  = [
     "-ldl",
 ]
 sources  = [
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jsimd.c",
         "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/src/{jaricom,jcapimin,jcapistd,jcarith,jccoefct,jccolor,jcdctmgr,jcdiffct,jchuff,jcicc,jcinit,jclhuff,jclossls,jcmainct,jcmarker,jcmaster,jcomapi,jcparam,jcphuff,jcprepct,jcsample,jctrans,jdapimin,jdapistd,jdarith,jdatadst,jdatasrc,jdcoefct,jdcolor,jddctmgr,jddiffct,jdhuff,jdicc,jdinput,jdlhuff,jdlossls,jdmainct,jdmarker,jdmaster,jdmerge,jdphuff,jdpostct,jdsample,jdtrans,jerror,jfdctflt,jfdctfst,jfdctint,jidctflt,jidctfst,jidctint,jidctred,jmemmgr,jmemnobs,jpeg_nbits,jquant1,jquant2,jutils}.c",
         "third_party/opencv-5.0.0/3rdparty/libpng/*.c",
-        "third_party/opencv-5.0.0/3rdparty/libpng/intel/*.c",
         "third_party/opencv-5.0.0/3rdparty/zlib/*.c",
         "third_party/opencv-5.0.0/modules/core/src/*.cpp",
         "third_party/opencv-5.0.0/modules/core/src/opencl/runtime/*.cpp",
@@ -289,37 +291,8 @@ sources  = [
         "third_party/opencv-5.0.0/modules/geometry/src/usac/*.cpp",
         "third_party/opencv-5.0.0/modules/highgui/src/{backend,roiSelector,window}.cpp",
         "third_party/opencv-5.0.0/modules/imgcodecs/src/*.cpp",
-        "third_party/opencv-5.0.0/modules/imgproc/src/{accum,accum.dispatch,bilateral_filter.dispatch,blend,box_filter.dispatch,canny,clahe,color,color_hsv.dispatch,color_lab,color_rgb.dispatch,color_yuv.dispatch,colormap,connectedcomponents,contours_approx,contours_common,contours_link,contours_new,contours_truco,corner,corner.avx,cornersubpix,demosaicing,deriv,distransform,drawing,drawing_text,emd_new,filter.dispatch,fisheye,floodfill,gabor,generalized_hough,grabcut,histogram,hough,imgwarp,imgwarp.avx2,imgwarp.sse4_1,lsd,main,median_blur.dispatch,morph.dispatch,phasecorr,phasecorr_iterative,pyramids,resize,resize.avx2,resize.sse4_1,samplers,segmentation,smooth.dispatch,spatialgradient,stackblur,stb_truetype,sumpixels.dispatch,tables,templmatch,thresh,undistort.dispatch,utils}.cpp",
+        "third_party/opencv-5.0.0/modules/imgproc/src/{accum,accum.dispatch,bilateral_filter.dispatch,blend,box_filter.dispatch,canny,clahe,color,color_hsv.dispatch,color_lab,color_rgb.dispatch,color_yuv.dispatch,colormap,connectedcomponents,contours_approx,contours_common,contours_link,contours_new,contours_truco,corner,cornersubpix,demosaicing,deriv,distransform,drawing,drawing_text,emd_new,filter.dispatch,fisheye,floodfill,gabor,generalized_hough,grabcut,histogram,hough,imgwarp,lsd,main,median_blur.dispatch,morph.dispatch,phasecorr,phasecorr_iterative,pyramids,resize,samplers,segmentation,smooth.dispatch,spatialgradient,stackblur,stb_truetype,sumpixels.dispatch,tables,templmatch,thresh,undistort.dispatch,utils}.cpp",
         "third_party/opencv-5.0.0/modules/videoio/src/{backend_plugin,backend_static,cap,cap_ffmpeg,cap_images,cap_mjpeg_decoder,cap_mjpeg_encoder,cap_v4l,container_avi,videoio_registry}.cpp",
-        "gen/common/modules/core/{arithm.avx2,arithm.sse4_1,convert.avx2,convert_scale.avx2,count_non_zero.avx2,has_non_zero.avx2,mathfuncs_core.avx,mathfuncs_core.avx2,matmul.avx2,matmul.avx512_skx,matmul.sse4_1,mean.avx2,merge.avx2,minmax.avx2,minmax.sse4_1,nan_mask.avx2,norm.avx,norm.avx2,norm.sse4_1,reduce.avx2,split.avx2,stat.avx2,stat.sse4_2,sum.avx2,transpose.avx,transpose.avx2}.cpp",
-        "gen/common/modules/imgproc/{accum.avx,accum.avx2,accum.sse4_1,bilateral_filter.avx2,bilateral_filter.avx512_skx,box_filter.avx2,box_filter.avx512_skx,box_filter.sse4_1,color_hsv.avx2,color_hsv.sse4_1,color_rgb.avx2,color_rgb.sse4_1,color_yuv.avx2,color_yuv.sse4_1,filter.avx2,filter.sse4_1,median_blur.avx2,median_blur.avx512_skx,median_blur.sse4_1,morph.avx2,morph.sse4_1,smooth.avx2,smooth.sse4_1,sumpixels.avx2,sumpixels.avx512_skx,undistort.avx2,warp_kernels.avx2,warp_kernels.sse4_1}.cpp",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jsimdcpu.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jfdctflt-sse.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jccolor-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jcgray-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jchuff-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jcphuff-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jcsample-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jdcolor-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jdmerge-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jdsample-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jfdctfst-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jfdctint-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jidctflt-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jidctfst-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jidctint-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jidctred-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jquantf-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jquanti-sse2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jccolor-avx2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jcgray-avx2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jcsample-avx2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jdcolor-avx2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jdmerge-avx2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jdsample-avx2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jfdctint-avx2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jidctint-avx2.asm",
-        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jquanti-avx2.asm",
         "gen/common/tu/jpeg12/jpeg12_3rdparty_libjpeg-turbo_src_jcapistd.c",
         "gen/common/tu/jpeg12/jpeg12_3rdparty_libjpeg-turbo_src_jccolor.c",
         "gen/common/tu/jpeg12/jpeg12_3rdparty_libjpeg-turbo_src_jcdiffct.c",
@@ -364,10 +337,70 @@ sources  = [
         "gen/common/tu/jpeg16/jpeg16_3rdparty_libjpeg-turbo_src_jdsample.c",
         "gen/common/tu/jpeg16/jpeg16_3rdparty_libjpeg-turbo_src_jutils.c",
     ]
-# x86_64 dispatch TUs + nasm .asm — linux is the only x86_64 leg; the macosx
-# snapshot is arm64 (neon TUs below) and windows keys these on stub paths.
 
-[[target.'cfg(linux)'.build.flags]]
+[target.'cfg(all(linux, arch = "x86_64"))'.build]
+cflags   = [
+    "-DPNG_INTEL_SSE_OPT=1",
+]
+cxxflags = [
+    "-DPNG_INTEL_SSE_OPT=1",
+]
+sources  = [
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jsimd.c",
+        "third_party/opencv-5.0.0/3rdparty/libpng/intel/*.c",
+        "third_party/opencv-5.0.0/modules/imgproc/src/{corner.avx,imgwarp.avx2,imgwarp.sse4_1,resize.avx2,resize.sse4_1}.cpp",
+        "gen/common/modules/core/{arithm.avx2,arithm.sse4_1,convert.avx2,convert_scale.avx2,count_non_zero.avx2,has_non_zero.avx2,mathfuncs_core.avx,mathfuncs_core.avx2,matmul.avx2,matmul.avx512_skx,matmul.sse4_1,mean.avx2,merge.avx2,minmax.avx2,minmax.sse4_1,nan_mask.avx2,norm.avx,norm.avx2,norm.sse4_1,reduce.avx2,split.avx2,stat.avx2,stat.sse4_2,sum.avx2,transpose.avx,transpose.avx2}.cpp",
+        "gen/common/modules/imgproc/{accum.avx,accum.avx2,accum.sse4_1,bilateral_filter.avx2,bilateral_filter.avx512_skx,box_filter.avx2,box_filter.avx512_skx,box_filter.sse4_1,color_hsv.avx2,color_hsv.sse4_1,color_rgb.avx2,color_rgb.sse4_1,color_yuv.avx2,color_yuv.sse4_1,filter.avx2,filter.sse4_1,median_blur.avx2,median_blur.avx512_skx,median_blur.sse4_1,morph.avx2,morph.sse4_1,smooth.avx2,smooth.sse4_1,sumpixels.avx2,sumpixels.avx512_skx,undistort.avx2,warp_kernels.avx2,warp_kernels.sse4_1}.cpp",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jsimdcpu.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jfdctflt-sse.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jccolor-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jcgray-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jchuff-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jcphuff-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jcsample-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jdcolor-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jdmerge-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jdsample-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jfdctfst-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jfdctint-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jidctflt-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jidctfst-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jidctint-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jidctred-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jquantf-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jquanti-sse2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jccolor-avx2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jcgray-avx2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jcsample-avx2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jdcolor-avx2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jdmerge-avx2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jdsample-avx2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jfdctint-avx2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jidctint-avx2.asm",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/x86_64/jquanti-avx2.asm",
+    ]
+
+[target.'cfg(all(linux, arch = "aarch64"))'.build]
+cflags   = [
+    "-DNEON_INTRINSICS",
+    "-DPNG_ARM_NEON_OPT=2",
+]
+cxxflags = [
+    "-DNEON_INTRINSICS",
+    "-DPNG_ARM_NEON_OPT=2",
+]
+sources  = [
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/arm/{jccolor-neon,jcgray-neon,jcphuff-neon,jcsample-neon,jdcolor-neon,jdmerge-neon,jdsample-neon,jfdctfst-neon,jfdctint-neon,jidctfst-neon,jidctint-neon,jidctred-neon,jquanti-neon}.c",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/arm/aarch64/{jchuff-neon,jsimd}.c",
+        "third_party/opencv-5.0.0/3rdparty/libpng/arm/filter_neon.S",
+        "third_party/opencv-5.0.0/3rdparty/libpng/arm/*.c",
+        "gen/common/modules/core/{matmul.neon_dotprod,norm.neon_dotprod,reduce.neon_dotprod,transpose.neon}.cpp",
+        "gen/common/modules/imgproc/{warp_kernels.neon,warp_kernels.neon_fp16}.cpp",
+    ]
+
+# x86_64 dispatch TUs + nasm .asm; windows keys these on stub paths.
+
+[[target.'cfg(all(linux, arch = "x86_64"))'.build.flags]]
 glob = "third_party/opencv-5.0.0/**/*.asm"
 defines = [
     "ELF",
@@ -378,7 +411,7 @@ defines = [
     "__x86_64__",
 ]
 
-[[target.'cfg(linux)'.build.flags]]
+[[target.'cfg(all(linux, arch = "x86_64"))'.build.flags]]
 glob = "**/modules/core/**/*.avx.cpp"
 cxxflags = [
     "-mssse3",
@@ -396,7 +429,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX",
 ]
 
-[[target.'cfg(linux)'.build.flags]]
+[[target.'cfg(all(linux, arch = "x86_64"))'.build.flags]]
 glob = "**/modules/core/**/*.avx2.cpp"
 cxxflags = [
     "-mssse3",
@@ -420,7 +453,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX2",
 ]
 
-[[target.'cfg(linux)'.build.flags]]
+[[target.'cfg(all(linux, arch = "x86_64"))'.build.flags]]
 glob = "**/modules/core/**/*.avx512_skx.cpp"
 cxxflags = [
     "-mssse3",
@@ -455,7 +488,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX512_SKX",
 ]
 
-[[target.'cfg(linux)'.build.flags]]
+[[target.'cfg(all(linux, arch = "x86_64"))'.build.flags]]
 glob = "**/modules/core/**/*.sse4_1.cpp"
 cxxflags = [
     "-mssse3",
@@ -467,7 +500,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=SSE4_1",
 ]
 
-[[target.'cfg(linux)'.build.flags]]
+[[target.'cfg(all(linux, arch = "x86_64"))'.build.flags]]
 glob = "**/modules/core/**/*.sse4_2.cpp"
 cxxflags = [
     "-mssse3",
@@ -483,7 +516,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=SSE4_2",
 ]
 
-[[target.'cfg(linux)'.build.flags]]
+[[target.'cfg(all(linux, arch = "x86_64"))'.build.flags]]
 glob = "**/modules/imgproc/**/*.avx.cpp"
 cxxflags = [
     "-mssse3",
@@ -501,7 +534,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX",
 ]
 
-[[target.'cfg(linux)'.build.flags]]
+[[target.'cfg(all(linux, arch = "x86_64"))'.build.flags]]
 glob = "**/modules/imgproc/**/*.avx2.cpp"
 cxxflags = [
     "-mssse3",
@@ -525,7 +558,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX2",
 ]
 
-[[target.'cfg(linux)'.build.flags]]
+[[target.'cfg(all(linux, arch = "x86_64"))'.build.flags]]
 glob = "**/modules/imgproc/**/*.avx512_skx.cpp"
 cxxflags = [
     "-mssse3",
@@ -560,7 +593,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX512_SKX",
 ]
 
-[[target.'cfg(linux)'.build.flags]]
+[[target.'cfg(all(linux, arch = "x86_64"))'.build.flags]]
 glob = "**/modules/imgproc/**/*.sse4_1.cpp"
 cxxflags = [
     "-mssse3",
@@ -575,15 +608,51 @@ defines = [
 # SSE3 baseline for the library TUs only (see the cflags note above): the
 # vendored OpenCV/3rdparty sources and the gen/ per-module + libjpeg TUs, never
 # the src/*.cppm module interfaces — so opencv.*.pcm stays baseline-loadable.
-[[target.'cfg(linux)'.build.flags]]
+[[target.'cfg(all(linux, arch = "x86_64"))'.build.flags]]
 glob = "third_party/opencv-5.0.0/**"
 cflags = ["-msse3"]
 cxxflags = ["-msse3"]
 
-[[target.'cfg(linux)'.build.flags]]
+[[target.'cfg(all(linux, arch = "x86_64"))'.build.flags]]
 glob = "gen/**"
 cflags = ["-msse3"]
 cxxflags = ["-msse3"]
+
+# aarch64: the kernels of NEON, which every such processor has, and those of its dot products and half
+# precision, which are taken where the processor has them. `char' has a sign in OpenCV and not in Linux's
+# ABI for aarch64; it is stated for the library alone, as -msse3 is above.
+[[target.'cfg(all(linux, arch = "aarch64"))'.build.flags]]
+glob = "gen/common/modules/core/*.neon.cpp"
+defines = ["CV_CPU_DISPATCH_MODE=NEON"]
+
+[[target.'cfg(all(linux, arch = "aarch64"))'.build.flags]]
+glob = "gen/common/modules/imgproc/*.neon.cpp"
+defines = ["CV_CPU_DISPATCH_MODE=NEON"]
+
+[[target.'cfg(all(linux, arch = "aarch64"))'.build.flags]]
+glob = "gen/common/modules/core/*.neon_dotprod.cpp"
+cxxflags = ["-march=armv8.2-a+dotprod"]
+defines = ["CV_CPU_COMPILE_NEON_DOTPROD=1", "CV_CPU_DISPATCH_MODE=NEON_DOTPROD"]
+
+[[target.'cfg(all(linux, arch = "aarch64"))'.build.flags]]
+glob = "gen/common/modules/imgproc/*.neon_fp16.cpp"
+cxxflags = ["-march=armv8.2-a+fp16"]
+defines = ["CV_CPU_COMPILE_NEON_FP16=1", "CV_CPU_DISPATCH_MODE=NEON_FP16"]
+
+[[target.'cfg(all(linux, arch = "aarch64"))'.build.flags]]
+glob = "gen/common/modules/dnn/**/*.neon_fp16.cpp"
+cxxflags = ["-march=armv8.2-a+fp16"]
+defines = ["CV_CPU_COMPILE_NEON_FP16=1", "CV_CPU_DISPATCH_MODE=NEON_FP16"]
+
+[[target.'cfg(all(linux, arch = "aarch64"))'.build.flags]]
+glob = "third_party/opencv-5.0.0/**"
+cflags = ["-fsigned-char"]
+cxxflags = ["-fsigned-char"]
+
+[[target.'cfg(all(linux, arch = "aarch64"))'.build.flags]]
+glob = "gen/**"
+cflags = ["-fsigned-char"]
+cxxflags = ["-fsigned-char"]
 
 [target.'cfg(macos)'.build]
 cflags   = [
@@ -695,8 +764,26 @@ cxxflags = [
 ldflags  = [
     "-lole32",
 ]
+
+# The snapshots are gen/windows (x86_64) and gen/windows-aarch64; the stubs under gen/windows/tu serve both.
+[target.'cfg(all(windows, arch = "x86_64"))'.build]
 sources  = [
         "gen/windows/tu/w/**/*.{c,cc,cpp,asm}",
+    ]
+
+# NEON is the baseline there, and OpenCV has no dispatch for Windows on aarch64. Clang compiles it, as on x86_64.
+[target.'cfg(all(windows, arch = "aarch64"))'.build]
+cflags   = [
+    "-DNEON_INTRINSICS",
+    "-DPNG_ARM_NEON_OPT=2",
+]
+sources  = [
+        "gen/windows/tu/w/**/*.{c,cc,cpp}",
+        "!gen/windows/tu/w/**/*.{avx,avx2,avx512_skx,sse4_1,sse4_2}.cpp",
+        "!gen/windows/tu/w/libpng/*_libpng_intel_*.c",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/arm/{jccolor-neon,jcgray-neon,jcphuff-neon,jcsample-neon,jdcolor-neon,jdmerge-neon,jdsample-neon,jfdctfst-neon,jfdctint-neon,jidctfst-neon,jidctint-neon,jidctred-neon,jquanti-neon}.c",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/arm/aarch64/{jchuff-neon,jsimd}.c",
+        "third_party/opencv-5.0.0/3rdparty/libpng/arm/*.c",
     ]
 
 [[target.'cfg(windows)'.build.flags]]
@@ -868,7 +955,6 @@ glob = "gen/windows/tu/w/libpng/**"
 defines = [
     "HAVE_STDARG_H=1",
     "NDEBUG",
-    "PNG_INTEL_SSE_OPT=1",
     "WIN32",
     "_CRT_NONSTDC_NO_DEPRECATE",
     "_CRT_SECURE_NO_DEPRECATE",
@@ -913,7 +999,7 @@ defines = [
     "_WINDOWS",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/core/**/*.avx.cpp"
 cxxflags = [
     "-mssse3",
@@ -931,7 +1017,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/core/**/*.avx2.cpp"
 cxxflags = [
     "-mssse3",
@@ -955,7 +1041,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX2",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/core/**/*.avx512_skx.cpp"
 cxxflags = [
     "-mssse3",
@@ -990,7 +1076,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX512_SKX",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/core/**/*.sse4_1.cpp"
 cxxflags = [
     "-mssse3",
@@ -1002,7 +1088,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=SSE4_1",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/core/**/*.sse4_2.cpp"
 cxxflags = [
     "-mssse3",
@@ -1018,7 +1104,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=SSE4_2",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/imgproc/**/*.avx.cpp"
 cxxflags = [
     "-mssse3",
@@ -1036,7 +1122,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/imgproc/**/*.avx2.cpp"
 cxxflags = [
     "-mssse3",
@@ -1060,7 +1146,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX2",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/imgproc/**/*.avx512_skx.cpp"
 cxxflags = [
     "-mssse3",
@@ -1095,7 +1181,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX512_SKX",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/imgproc/**/*.sse4_1.cpp"
 cxxflags = [
     "-mssse3",
@@ -1127,6 +1213,39 @@ defines = [
     "DEBUG_POSTFIX=d",
 ]
 
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
+glob = "gen/windows/tu/w/libpng/**"
+defines = ["PNG_INTEL_SSE_OPT=1"]
+
+[[target.'cfg(all(windows, arch = "aarch64"))'.build.flags]]
+glob = "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/arm/**"
+defines = [
+    "NDEBUG",
+    "NO_GETENV",
+    "NO_PUTENV",
+    "WIN32",
+    "_CRT_NONSTDC_NO_DEPRECATE",
+    "_CRT_SECURE_NO_DEPRECATE",
+    "_SCL_SECURE_NO_WARNINGS",
+    "_VARIADIC_MAX=10",
+    "_WIN32_WINNT=0x0601",
+    "_WINDOWS",
+]
+
+[[target.'cfg(all(windows, arch = "aarch64"))'.build.flags]]
+glob = "third_party/opencv-5.0.0/3rdparty/libpng/arm/**"
+defines = [
+    "HAVE_STDARG_H=1",
+    "NDEBUG",
+    "WIN32",
+    "_CRT_NONSTDC_NO_DEPRECATE",
+    "_CRT_SECURE_NO_DEPRECATE",
+    "_SCL_SECURE_NO_WARNINGS",
+    "_VARIADIC_MAX=10",
+    "_WIN32_WINNT=0x0601",
+    "_WINDOWS",
+]
+
 # -msse3 is OpenCV's x86_64 baseline and the library TUs need it, but it must
 # NOT reach the module-interface units (src/*.cppm). A BMI compiled with a
 # non-default target feature cannot be loaded by an importer that lacks it
@@ -1136,7 +1255,7 @@ defines = [
 # -msse3 to the library TUs only (gen/windows/tu/** covers the w/ and dnn wdnn/
 # stub namespaces) keeps opencv.*.pcm at baseline — loadable by any importer —
 # while the .cpp still get SSE3 codegen.
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/**"
 cflags = ["-msse3"]
 cxxflags = ["-msse3"]
@@ -1409,6 +1528,10 @@ defines = [
     "_WIN32_WINNT=0x0601",
     "_WINDOWS",
 ]
+
+[[features.dnn.flags]]
+glob = "gen/windows/tu/wdnn/dnn/**/*.neon.cpp"
+defines = ["CV_CPU_DISPATCH_MODE=NEON"]
 
 [[features.dnn.flags]]
 glob = "gen/windows/tu/wdnn/dnn/**/*.avx.cpp"

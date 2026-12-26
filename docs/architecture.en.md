@@ -63,10 +63,13 @@ as **real, already-generated files**:
 |---|---|---|
 | `gen/common/` | artefacts byte-identical across all three platforms (SIMD dispatch wrapper TUs, `opencv_modules.hpp`, …) plus `gen/common/synth/` (fonts, OpenCL kernels) | 257 files |
 | `gen/linux/`, `gen/macosx/`, `gen/windows/` | platform-dependent `cvconfig.h`, `cv_cpu_config.h`, …, each with `INCLUDE_DIRS.txt` and `DNN_SOURCES.txt` | 43–45 files each |
+| `gen/linux-aarch64/`, `gen/windows-aarch64/` | the same for an architecture with a configuration of its own; `build.mcpp` takes `gen/<os>-<arch>/` where there is one, else `gen/<os>/` | 44–45 files each |
 
-The snapshots were ported once from the retired `compat.opencv` descriptor by
+The first three were ported once from the retired `compat.opencv` descriptor by
 `tools/vendor/port_descriptor.py`, a process that included cross-platform de-duplication,
-conflict detection and byte-level verification. Committing generated artefacts rather than
+conflict detection and byte-level verification. Those of aarch64 are written by
+`tools/vendor/snapshot.py` on a machine of the target, with the same CMake options for each; it
+keeps what differs from `gen/common/`. Committing generated artefacts rather than
 running CMake at build time is what makes "no CMake on the consumer side" attainable; the cost
 is that an upstream bump requires the port to be re-run.
 

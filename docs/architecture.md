@@ -57,9 +57,11 @@ CMake 在配置阶段生成的头文件与派生 TU,在本仓库中以**已生�
 |---|---|---|
 | `gen/common/` | 三平台逐字节相同的产物(SIMD dispatch 包装 TU、`opencv_modules.hpp` 等)与 `gen/common/synth/`(字体、OpenCL kernel 等合成资源) | 257 文件 |
 | `gen/linux/`、`gen/macosx/`、`gen/windows/` | 平台相关的 `cvconfig.h`、`cv_cpu_config.h` 等,附 `INCLUDE_DIRS.txt` 与 `DNN_SOURCES.txt` | 各 43–45 文件 |
+| `gen/linux-aarch64/`、`gen/windows-aarch64/` | 同上,属于有自己一份配置的架构;`build.mcpp` 先取 `gen/<os>-<arch>/`,没有时取 `gen/<os>/` | 各 44–45 文件 |
 
-这些快照由 `tools/vendor/port_descriptor.py` 一次性移植自已退役的 `compat.opencv` 描述符,
-移植过程包含跨平台去重、冲突检测与逐字节校验。提交生成物而非在构建期运行 CMake,是使
+前三个快照由 `tools/vendor/port_descriptor.py` 一次性移植自已退役的 `compat.opencv` 描述符,
+移植过程包含跨平台去重、冲突检测与逐字节校验。aarch64 的快照由 `tools/vendor/snapshot.py`
+在目标系统的机器上以同一组 CMake 选项写出,只保留与 `gen/common/` 不同的文件。提交生成物而非在构建期运行 CMake,是使
 "消费端不跑 CMake"成为可能的前提;代价是上游升级时需要重新执行一次移植流程。
 
 ### 2.3 构建描述 —— `mcpp.toml` 与 `build.mcpp`

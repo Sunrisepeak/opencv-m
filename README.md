@@ -26,7 +26,8 @@
   dispatch preserved — from this repository's `mcpp.toml`. The FFmpeg backend of videoio is
   supplied by `compat.ffmpeg`. A single repository carries both the module layer and the
   complete build.
-- **Equivalent functionality on three platforms.** Linux, macOS and Windows are each verified in
+- **Equivalent functionality on three platforms.** Linux, macOS and Windows, Linux and Windows on
+  x86_64 and aarch64, are each verified in
   CI and each provide imgcodecs (PNG and JPEG), videoio (FFmpeg `cap_ffmpeg`) and optional dnn.
   The gemm backend of dnn is selected per platform (x86 mlas/AVX, arm mlas/NEON, built-in
   fast_gemm on Windows).
@@ -109,15 +110,25 @@ cd examples/gray_pipeline && mcpp run -- input.png
 
 ## Build and toolchains
 
-The package does not pin a toolchain; mcpp resolves the environment default. CI covers five
+The package does not pin a toolchain; mcpp resolves the environment default. CI covers seven
 combinations: Linux/gcc 16, Linux/llvm 22, Linux/gcc `--target x86_64-linux-musl` (statically
-linked), macOS/llvm (arm64) and Windows/llvm.
+linked), Linux/llvm on aarch64, macOS/llvm (arm64), Windows/llvm and Windows/llvm on aarch64.
+
+On Windows, Clang builds the package, for the ABI of Visual Studio. mcpp's default toolchain on
+ARM64 Windows is Visual Studio's own compiler; a project that uses OpenCV there states
+`--toolchain llvm`, or in its `mcpp.toml`:
+
+```toml
+[toolchain]
+windows = "llvm@23.1.3"
+```
 
 The upstream OpenCV 5.0.0 sources are vendored under `third_party/opencv-5.0.0/` as a pruned
 import of the official tag tarball, pinned by sha256 and free of patches; the process is
 reproducible through `tools/vendor/import_opencv.sh`. The platform-dependent configure-time
-snapshots live in `gen/` and were ported once from the retired compat.opencv descriptor by
-`tools/vendor/port_descriptor.py`. On the package-index side only a thin `opencv.lua` pointing at
+snapshots live in `gen/`: those of the x86_64 systems and of macOS were ported once from the
+retired compat.opencv descriptor by `tools/vendor/port_descriptor.py`, those of aarch64 Linux and
+Windows are written by `tools/vendor/snapshot.py`, run on a machine of the target. On the package-index side only a thin `opencv.lua` pointing at
 this repository's releases remains.
 
 Operators and a number of named free functions are defined `static inline` upstream. Such

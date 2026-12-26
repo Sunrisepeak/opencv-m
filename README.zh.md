@@ -22,7 +22,7 @@
   已生成的真实文件形式提交在 `gen/`,mcpp 依据本仓库 `mcpp.toml` 直接编译整套 OpenCV
   (含 NASM SIMD,运行时 dispatch 保留);videoio 的 FFmpeg 后端由 `compat.ffmpeg` 提供。
   模块层与完整构建由单一仓库承载。
-- **三平台等价功能**。Linux、macOS、Windows 三平台均通过 CI 验证,各自具备 imgcodecs
+- **三平台等价功能**。Linux、macOS、Windows 三平台(Linux 与 Windows 含 x86_64 与 aarch64)均通过 CI 验证,各自具备 imgcodecs
   (PNG 与 JPEG)、videoio(FFmpeg `cap_ffmpeg`)与可选的 dnn;dnn 按平台选择 gemm 后端
   (x86 mlas/AVX、arm mlas/NEON、Windows 内置 fast_gemm)。
 - **特性可选**。`dnn` 启用 `import opencv.dnn;` 深度学习模块,`unifont` 启用 Unicode 与
@@ -101,13 +101,23 @@ cd examples/gray_pipeline && mcpp run -- input.png
 
 ## 构建与工具链
 
-本包不固定工具链,由 mcpp 解析环境默认值。CI 覆盖五种组合:Linux/gcc 16、Linux/llvm 22、
-Linux/gcc `--target x86_64-linux-musl`(静态链接)、macOS/llvm(arm64)、Windows/llvm。
+本包不固定工具链,由 mcpp 解析环境默认值。CI 覆盖七种组合:Linux/gcc 16、Linux/llvm 22、
+Linux/gcc `--target x86_64-linux-musl`(静态链接)、aarch64 Linux/llvm、macOS/llvm(arm64)、
+Windows/llvm、aarch64 Windows/llvm。
+
+在 Windows 上由 Clang 按 Visual Studio 的 ABI 构建本包。ARM64 Windows 上 mcpp 的默认工具链是
+Visual Studio 自己的编译器;在那里使用 OpenCV 的项目写 `--toolchain llvm`,或在 `mcpp.toml` 中写:
+
+```toml
+[toolchain]
+windows = "llvm@23.1.3"
+```
 
 上游 OpenCV 5.0.0 源码内置于 `third_party/opencv-5.0.0/`,来自官方 tag tarball 的裁剪导入,
 sha256 锁定且不含补丁,`tools/vendor/import_opencv.sh` 可复现该过程。平台相关的构建期配置
-快照位于 `gen/`,由 `tools/vendor/port_descriptor.py` 一次性移植自已退役的 compat.opencv
-描述符。包索引侧仅保留指向本仓库 Release 的薄 `opencv.lua`。
+快照位于 `gen/`:x86_64 各系统与 macOS 的由 `tools/vendor/port_descriptor.py` 一次性移植自
+已退役的 compat.opencv 描述符,aarch64 的 Linux 与 Windows 由 `tools/vendor/snapshot.py` 在目标
+系统的机器上写出。包索引侧仅保留指向本仓库 Release 的薄 `opencv.lua`。
 
 运算符与部分命名自由函数在上游以 `static inline` 定义,属内部链接,无法经 `export using`
 重新导出(clang 直接拒绝,gcc 宽容)。本仓库以外部链接的等价定义替换该表面,分布于

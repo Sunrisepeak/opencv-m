@@ -764,8 +764,26 @@ cxxflags = [
 ldflags  = [
     "-lole32",
 ]
+
+# The snapshots are gen/windows (x86_64) and gen/windows-aarch64; the stubs under gen/windows/tu serve both.
+[target.'cfg(all(windows, arch = "x86_64"))'.build]
 sources  = [
         "gen/windows/tu/w/**/*.{c,cc,cpp,asm}",
+    ]
+
+# NEON is the baseline there, and OpenCV has no dispatch for Windows on aarch64. Clang compiles it, as on x86_64.
+[target.'cfg(all(windows, arch = "aarch64"))'.build]
+cflags   = [
+    "-DNEON_INTRINSICS",
+    "-DPNG_ARM_NEON_OPT=2",
+]
+sources  = [
+        "gen/windows/tu/w/**/*.{c,cc,cpp}",
+        "!gen/windows/tu/w/**/*.{avx,avx2,avx512_skx,sse4_1,sse4_2}.cpp",
+        "!gen/windows/tu/w/libpng/*_libpng_intel_*.c",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/arm/{jccolor-neon,jcgray-neon,jcphuff-neon,jcsample-neon,jdcolor-neon,jdmerge-neon,jdsample-neon,jfdctfst-neon,jfdctint-neon,jidctfst-neon,jidctint-neon,jidctred-neon,jquanti-neon}.c",
+        "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/arm/aarch64/{jchuff-neon,jsimd}.c",
+        "third_party/opencv-5.0.0/3rdparty/libpng/arm/*.c",
     ]
 
 [[target.'cfg(windows)'.build.flags]]
@@ -937,7 +955,6 @@ glob = "gen/windows/tu/w/libpng/**"
 defines = [
     "HAVE_STDARG_H=1",
     "NDEBUG",
-    "PNG_INTEL_SSE_OPT=1",
     "WIN32",
     "_CRT_NONSTDC_NO_DEPRECATE",
     "_CRT_SECURE_NO_DEPRECATE",
@@ -982,7 +999,7 @@ defines = [
     "_WINDOWS",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/core/**/*.avx.cpp"
 cxxflags = [
     "-mssse3",
@@ -1000,7 +1017,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/core/**/*.avx2.cpp"
 cxxflags = [
     "-mssse3",
@@ -1024,7 +1041,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX2",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/core/**/*.avx512_skx.cpp"
 cxxflags = [
     "-mssse3",
@@ -1059,7 +1076,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX512_SKX",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/core/**/*.sse4_1.cpp"
 cxxflags = [
     "-mssse3",
@@ -1071,7 +1088,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=SSE4_1",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/core/**/*.sse4_2.cpp"
 cxxflags = [
     "-mssse3",
@@ -1087,7 +1104,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=SSE4_2",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/imgproc/**/*.avx.cpp"
 cxxflags = [
     "-mssse3",
@@ -1105,7 +1122,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/imgproc/**/*.avx2.cpp"
 cxxflags = [
     "-mssse3",
@@ -1129,7 +1146,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX2",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/imgproc/**/*.avx512_skx.cpp"
 cxxflags = [
     "-mssse3",
@@ -1164,7 +1181,7 @@ defines = [
     "CV_CPU_DISPATCH_MODE=AVX512_SKX",
 ]
 
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/w/imgproc/**/*.sse4_1.cpp"
 cxxflags = [
     "-mssse3",
@@ -1196,6 +1213,39 @@ defines = [
     "DEBUG_POSTFIX=d",
 ]
 
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
+glob = "gen/windows/tu/w/libpng/**"
+defines = ["PNG_INTEL_SSE_OPT=1"]
+
+[[target.'cfg(all(windows, arch = "aarch64"))'.build.flags]]
+glob = "third_party/opencv-5.0.0/3rdparty/libjpeg-turbo/simd/arm/**"
+defines = [
+    "NDEBUG",
+    "NO_GETENV",
+    "NO_PUTENV",
+    "WIN32",
+    "_CRT_NONSTDC_NO_DEPRECATE",
+    "_CRT_SECURE_NO_DEPRECATE",
+    "_SCL_SECURE_NO_WARNINGS",
+    "_VARIADIC_MAX=10",
+    "_WIN32_WINNT=0x0601",
+    "_WINDOWS",
+]
+
+[[target.'cfg(all(windows, arch = "aarch64"))'.build.flags]]
+glob = "third_party/opencv-5.0.0/3rdparty/libpng/arm/**"
+defines = [
+    "HAVE_STDARG_H=1",
+    "NDEBUG",
+    "WIN32",
+    "_CRT_NONSTDC_NO_DEPRECATE",
+    "_CRT_SECURE_NO_DEPRECATE",
+    "_SCL_SECURE_NO_WARNINGS",
+    "_VARIADIC_MAX=10",
+    "_WIN32_WINNT=0x0601",
+    "_WINDOWS",
+]
+
 # -msse3 is OpenCV's x86_64 baseline and the library TUs need it, but it must
 # NOT reach the module-interface units (src/*.cppm). A BMI compiled with a
 # non-default target feature cannot be loaded by an importer that lacks it
@@ -1205,7 +1255,7 @@ defines = [
 # -msse3 to the library TUs only (gen/windows/tu/** covers the w/ and dnn wdnn/
 # stub namespaces) keeps opencv.*.pcm at baseline — loadable by any importer —
 # while the .cpp still get SSE3 codegen.
-[[target.'cfg(windows)'.build.flags]]
+[[target.'cfg(all(windows, arch = "x86_64"))'.build.flags]]
 glob = "gen/windows/tu/**"
 cflags = ["-msse3"]
 cxxflags = ["-msse3"]
@@ -1478,6 +1528,10 @@ defines = [
     "_WIN32_WINNT=0x0601",
     "_WINDOWS",
 ]
+
+[[features.dnn.flags]]
+glob = "gen/windows/tu/wdnn/dnn/**/*.neon.cpp"
+defines = ["CV_CPU_DISPATCH_MODE=NEON"]
 
 [[features.dnn.flags]]
 glob = "gen/windows/tu/wdnn/dnn/**/*.avx.cpp"

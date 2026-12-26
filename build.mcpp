@@ -128,6 +128,14 @@ int main() {
     // 1. per-OS include dirs
     std::string os = mcpp::target_os()[0] ? mcpp::target_os() : "linux";
     if (os == "macos") os = "macosx";  // gen/ keeps the descriptor-era dir name
+    // Visual Studio's own compiler is mcpp's default on ARM64 Windows, and it compiles neither the module
+    // interfaces of this package nor its flags, which are stated in the spelling of Clang and GCC.
+    if (os == "windows" && fs::path(mcpp::tool("cxx")).stem() == "cl") {
+        std::printf("opencv is built by Clang on Windows, for the ABI of Visual Studio, and this build uses cl.exe. State\n"
+                    "`--toolchain llvm`, or in the project's mcpp.toml: [toolchain] windows = \"llvm@23.1.3\"\n");
+        std::fflush(stdout);
+        return 1;
+    }
     // windows compiles through the gen/windows/tu/w*/ stub namespace (see
     // mcpp.toml header comment; workaround for mcpp-community/mcpp#258) —
     // same INCLUDE_DIRS/DNN_SOURCES machinery as the other OSes from here on.

@@ -1,0 +1,3 @@
+# The mcpp this repository is built with, by its CI and in a checkout: `xlings install` in this directory installs it.
+[dependencies]
+mcpp = "2026.12.26.1"

@@ -14,9 +14,6 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  MCPP_VERSION: 2026.12.26.1
-
 jobs:
   # Every leg builds the vendored OpenCV 5 and compat.ffmpeg from source: about 2 700 units.
   test:
@@ -42,8 +39,6 @@ jobs:
 
       - name: Install mcpp
         uses: mcpp-community/setup-mcpp@v1
-        with:
-          version: ${{ env.MCPP_VERSION }}
 
       - name: Template lint
         if: matrix.features

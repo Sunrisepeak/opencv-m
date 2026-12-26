@@ -7,9 +7,6 @@ on:
 permissions:
   contents: write
 
-env:
-  MCPP_VERSION: 2026.12.26.1          # as in ci.yml
-
 jobs:
   verify-and-release:
     name: verify (linux) + GitHub Release
@@ -22,8 +19,6 @@ jobs:
 
       - name: Install mcpp
         uses: mcpp-community/setup-mcpp@v1
-        with:
-          version: ${{ env.MCPP_VERSION }}
 
       - name: Build + test at the tagged revision
         run: |
